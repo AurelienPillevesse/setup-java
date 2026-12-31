@@ -169,8 +169,8 @@ describe('getAvailableVersions', () => {
       expectedParameters
     ) => {
       const distribution = new TemurinDistribution(installerOptions, impl);
-      const baseUrl =
-        'https://api.adoptium.net/v3/assets/version/%5B1.0,100.0%5D';
+      const major = parseInt(installerOptions.version, 10);
+      const baseUrl = `https://api.adoptium.net/v3/assets/version/%5B${major},${major + 1})`;
       const expectedUrl = `${baseUrl}?project=jdk&vendor=adoptium&heap_size=normal&sort_method=DEFAULT&sort_order=DESC&${expectedParameters}`;
       distribution['getPlatformOption'] = () => 'mac';
 
@@ -199,6 +199,23 @@ describe('getAvailableVersions', () => {
       expect.stringContaining(
         'os=linux&architecture=x64&image_type=jmods&release_type=ga'
       )
+    );
+  });
+
+  it.each([
+    ['21', '%5B21,22)'],
+    ['21.0.5+11', '%5B21,22)'],
+    ['^21', '%5B21,22)'],
+    ['x', '%5B1.0,100.0%5D'],
+    ['>=17', '%5B1.0,100.0%5D']
+  ])('narrows the Adoptium range for %s', async (version, range) => {
+    const distribution = new TemurinDistribution(
+      {version, architecture: 'x64', packageType: 'jdk', checkLatest: false},
+      TemurinImplementation.Hotspot
+    );
+    await distribution['getAvailableVersions']();
+    expect(spyHttpClient.mock.calls[0][0]).toContain(
+      `https://api.adoptium.net/v3/assets/version/${range}?`
     );
   });
 
@@ -315,8 +332,7 @@ describe('getAvailableVersions', () => {
         installerOptions,
         TemurinImplementation.Hotspot
       );
-      const baseUrl =
-        'https://api.adoptium.net/v3/assets/version/%5B1.0,100.0%5D';
+      const baseUrl = 'https://api.adoptium.net/v3/assets/version/%5B17,18)';
       const expectedUrl = `${baseUrl}?project=jdk&vendor=adoptium&heap_size=normal&sort_method=DEFAULT&sort_order=DESC&${expectedParameters}`;
       distribution['getPlatformOption'] = () => 'mac';
 

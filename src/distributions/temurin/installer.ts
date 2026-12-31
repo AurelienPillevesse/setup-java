@@ -62,7 +62,10 @@ export class TemurinDistribution extends JavaBase {
     version: string,
     imageType: string
   ): Promise<JavaDownloadRelease> {
-    const availableVersionsRaw = await this.getAvailableVersions(imageType);
+    const availableVersionsRaw = await this.getAvailableVersions(
+      imageType,
+      version
+    );
     const availableVersionsWithBinaries = availableVersionsRaw
       .filter(item => item.binaries.length > 0)
       .map(item => {
@@ -225,11 +228,22 @@ export class TemurinDistribution extends JavaBase {
   }
 
   private async getAvailableVersions(
-    imageType = this.includeJmods ? 'jdk' : this.packageType
+    imageType = this.includeJmods ? 'jdk' : this.packageType,
+    version = this.version
   ): Promise<ITemurinAvailableVersions[]> {
     const platform = this.getPlatformOption();
     const arch = this.distributionArchitecture();
-    const versionRange = encodeURI('[1.0,100.0]'); // retrieve all available versions
+    // A spec bounded to one major version (e.g. '21', '21.0.5+11', '^21')
+    // only needs that major's releases; fetching [1.0,100.0] paginates
+    // through every Temurin release ever published. Wider specs keep the
+    // full range.
+    const major =
+      /^[\^~]?(\d+)(?:\.(?:\d+|x|\*))?(?:\.(?:\d+|x|\*))?(?:\+[0-9A-Za-z.-]+)?$/.exec(
+        version.trim()
+      )?.[1];
+    const versionRange = encodeURI(
+      major ? `[${major},${Number(major) + 1})` : '[1.0,100.0]'
+    );
     const releaseType = this.stable ? 'ga' : 'ea';
 
     if (core.isDebug()) {
